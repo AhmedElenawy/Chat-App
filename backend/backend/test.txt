@@ -1,0 +1,88 @@
+import json
+from django.shortcuts import get_object_or_404
+
+from channels.generic.websocket import AsyncWebsocketConsumer
+from django.utils import timezone
+
+from .models import Room, Message
+from .serializers import MessageSerializer
+from asgiref.sync import sync_to_async
+
+class NotificationConsumer(AsyncWebsocketConsumer):
+    @sync_to_async
+    def get_room_groups_name(self):
+        return [f"room_{room.id}" for room in self.user.rooms.all()]
+    async def connect(self):
+        self.user = self.scope['user']
+        if self.user.is_anonymous:
+            await self.close(code=4001)  # 4001 indicates unauthorized
+            return
+        self.user_group_name = f"user_{self.user.id}"
+
+        await self.channel_layer.group_add(
+            self.user_group_name, self.channel_name
+        )
+        self.room_groups_name = await self.get_room_groups_name()
+        for group_name in self.room_groups_name:
+            await self.channel_layer.group_add(
+                group_name, self.channel_name
+            )
+
+        await self.accept()
+        
+    async def disconnect(self, close_code):
+        # leave room group
+        if hasattr(self, 'room_groups_name'):
+            for group_name in self.room_groups_name:
+                await self.channel_layer.group_discard(
+                    group_name, self.channel_name
+                )
+        if hasattr(self, 'user_group_name'):
+            await self.channel_layer.group_discard(
+                    self.user_group_name, self.channel_name
+                )
+    @sync_to_async
+    def create_message(self, data):
+        serializer = MessageSerializer(data=data)
+        if serializer.is_valid():
+            instance = serializer.save(sender=self.user)
+            return MessageSerializer(instance).data, None
+        return None, serializer.errors
+
+
+
+
+    async def receive(self, text_data):
+        data = json.loads(text_data)
+        if data.get('type') != 'chat_message' or not data.get('message'):
+            await self.send(text_data=json.dumps({
+                "error": "Invalid message format"
+            }))
+            return
+
+        message, error = await self.create_message(data.get('message'))
+        if error:
+            await self.send(text_data=json.dumps(error))
+            return
+        
+        if message:
+            await self.channel_layer.group_send(
+                f"room_{message.get('room')}",
+                {
+                    "type": "chat_message",
+                    "message": message,
+                },
+            )
+
+    async def chat_message(self, event):
+        await self.send(text_data=json.dumps({
+            "type": event['type'],
+            "message": event['message']
+        }))
+
+
+        
+
+        
+
+        

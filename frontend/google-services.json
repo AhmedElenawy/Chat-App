@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "245260578897",
+    "project_id": "chatapp-adcdc",
+    "storage_bucket": "chatapp-adcdc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:245260578897:android:3757de56518436ab990870",
+        "android_client_info": {
+          "package_name": "com.enawy.chatapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDhRPX_rscvzcNAs0MescRlCYytW3R86iI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
